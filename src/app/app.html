@@ -1,0 +1,180 @@
+<div class="app-shell" [class.app-shell--with-player]="currentStation() !== null">
+  <header class="hero">
+    <div class="hero__brand">
+      <span class="hero__pill">AO VIVO • RADIO BROWSER API</span>
+      <h1>Rádio Global</h1>
+      <p>
+        Sintonize transmissões de rádio online do Brasil e do mundo em tempo real, filtre por país
+        ou gênero e salve suas emissoras favoritas.
+      </p>
+    </div>
+
+    <div class="hero__stats" aria-label="Resumo do catálogo">
+      <div class="stat-box">
+        <span class="stat-box__value">{{ stations().length }}</span>
+        <span class="stat-box__label">Estações carregadas</span>
+      </div>
+      <div class="stat-box">
+        <span class="stat-box__value">{{ favoritesService.count() }}</span>
+        <span class="stat-box__label">Favoritas salvas</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="controls" aria-label="Filtros e busca de estações">
+    <div class="tabs" role="tablist" aria-label="Visualização">
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.tab-btn--active]="activeTab() === 'explore'"
+        [attr.aria-selected]="activeTab() === 'explore'"
+        (click)="setTab('explore')"
+      >
+        Explorar Estações
+      </button>
+      <button
+        type="button"
+        role="tab"
+        class="tab-btn"
+        [class.tab-btn--active]="activeTab() === 'favorites'"
+        [attr.aria-selected]="activeTab() === 'favorites'"
+        (click)="setTab('favorites')"
+      >
+        Favoritas ({{ favoritesService.count() }})
+      </button>
+    </div>
+
+    <form class="search-form" (submit)="onSearchSubmit($event)">
+      <label class="sr-only" for="station-search">Buscar estação por nome</label>
+      <input
+        id="station-search"
+        type="search"
+        placeholder="Buscar estação (ex.: Antena 1, Jovem Pan, Smooth Jazz)..."
+        [value]="searchQuery()"
+        (input)="onSearchInput($event)"
+      />
+      <button type="submit" class="search-btn">Buscar</button>
+      @if (searchQuery() || selectedTag() || selectedCountry() !== 'BR') {
+        <button type="button" class="clear-btn" (click)="clearFilters()">Limpar</button>
+      }
+    </form>
+
+    <nav class="chip-group" aria-label="Selecionar país">
+      <span class="chip-group__label">País:</span>
+      @for (country of countries; track country.code) {
+        <button
+          type="button"
+          class="chip"
+          [class.chip--active]="selectedCountry() === country.code && activeTab() === 'explore'"
+          [attr.aria-pressed]="selectedCountry() === country.code && activeTab() === 'explore'"
+          (click)="selectCountry(country.code)"
+        >
+          {{ country.flag }} {{ country.label }}
+        </button>
+      }
+    </nav>
+
+    <nav class="chip-group" aria-label="Filtrar por gênero">
+      <span class="chip-group__label">Gênero:</span>
+      @for (genre of genres; track genre.id) {
+        <button
+          type="button"
+          class="chip chip--genre"
+          [class.chip--active]="selectedTag() === genre.tag && activeTab() === 'explore'"
+          [attr.aria-pressed]="selectedTag() === genre.tag && activeTab() === 'explore'"
+          (click)="selectGenre(genre.tag)"
+        >
+          {{ genre.label }}
+        </button>
+      }
+    </nav>
+  </section>
+
+  <main class="content">
+    <div class="content__header">
+      @if (activeTab() === 'explore') {
+        <h2>
+          Estações em destaque — {{ selectedCountryLabel() }}
+          @if (selectedTag()) {
+            <span class="content__tag">#{{ selectedTag() }}</span>
+          }
+        </h2>
+      } @else {
+        <div class="favorites-header">
+          <h2>Suas Estações Favoritas</h2>
+          @if (favoritesService.count() > 0) {
+            <button
+              type="button"
+              class="clear-btn"
+              (click)="favoritesService.clearFavorites()"
+            >
+              Limpar favoritas
+            </button>
+          }
+        </div>
+      }
+    </div>
+
+    @if (activeTab() === 'explore' && loading()) {
+      <div class="skeleton-grid" aria-busy="true" aria-label="Carregando estações">
+        @for (item of [1, 2, 3, 4, 5, 6]; track item) {
+          <div class="skeleton-card"></div>
+        }
+      </div>
+    } @else if (activeTab() === 'explore' && errorMessage()) {
+      <div class="state-box state-box--error" role="alert">
+        <h3>Erro ao conectar à Radio Browser API</h3>
+        <p>{{ errorMessage() }}</p>
+        <button type="button" class="retry-btn" (click)="loadStations()">
+          Tentar novamente
+        </button>
+      </div>
+    } @else if (displayedStations().length === 0) {
+      <div class="state-box">
+        @if (activeTab() === 'favorites') {
+          <h3>Nenhuma estação favorita ainda</h3>
+          <p>Clique na estrela em qualquer emissora para salvar na sua lista pessoal.</p>
+          <button type="button" class="retry-btn" (click)="setTab('explore')">
+            Explorar estações
+          </button>
+        } @else {
+          <h3>Nenhuma estação encontrada</h3>
+          <p>Não encontramos emissoras para os filtros atuais. Tente outro país ou gênero.</p>
+          <button type="button" class="retry-btn" (click)="clearFilters()">
+            Limpar filtros
+          </button>
+        }
+      </div>
+    } @else {
+      <section class="station-grid" aria-label="Lista de estações de rádio">
+        @for (station of displayedStations(); track station.id) {
+          <app-station-card
+            [station]="station"
+            [isCurrent]="currentStation()?.id === station.id"
+            [isPlaying]="playerStatus() === 'playing'"
+            [isFavorite]="favoritesService.isFavorite(station.id)"
+            (playRequested)="onPlayStation($event)"
+            (favoriteToggled)="onToggleFavorite($event)"
+          />
+        }
+      </section>
+    }
+  </main>
+
+  @if (currentStation(); as activeStation) {
+    <app-player-bar
+      [station]="activeStation"
+      [status]="playerStatus()"
+      [volume]="volume()"
+      [isMuted]="isMuted()"
+      [isFavorite]="favoritesService.isFavorite(activeStation.id)"
+      [errorMessage]="playerError()"
+      (togglePlay)="togglePlayPause()"
+      (toggleMute)="toggleMute()"
+      (volumeChanged)="onVolumeChanged($event)"
+      (toggleFavorite)="onToggleFavorite($event)"
+      (closePlayer)="closePlayer()"
+    />
+  }
+</div>
